@@ -49,8 +49,18 @@ function stageInfo(s) {
     moveY: s < 120 ? 0 : Math.min(.22, (s - 120) * .001),
     side: s < 21 ? 0 : Math.min(1.1, .4 + (s - 21) * .004),
     wind: s < 31 ? 0 : Math.min(1.4, .4 + (s - 31) * .004),
+    spots: s % 3 === 0, // кидки збоку та здалеку
   };
 }
+
+// Позиції на стадіях з далекими та боковими кидками: x — вбік, d — далі від кільця (м)
+const SPOTS = [
+  { x: -1.25, d: 0,  label: "Збоку ↖" },
+  { x: 0,    d: 1.5, label: "Здалеку!" },
+  { x: 1.25,  d: 0,  label: "Збоку ↗" },
+  { x: -1.15, d: 1.2, label: "Здалеку збоку!" },
+  { x: 1.15,  d: 1.2, label: "Здалеку збоку!" },
+];
 
 /* ---------- Профіль і збереження ---------- */
 const UID = tgUser ? String(tgUser.id) : "test_local";
@@ -150,6 +160,7 @@ function audioInit() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   if (AC.state !== "running") AC.resume();
+  Voices.load(AC);
   musicSync();
 }
 function env(t, vol, att, dur) {
@@ -190,6 +201,17 @@ const SFX = {
     }
     // оплески
     for (let i = 0; i < (big ? 90 : 25); i++) noise(.035, .07 + Math.random() * .1, 1500 + Math.random() * 1500, 2, t + .15 + Math.random() * len);
+  },
+  crowd: kind => {
+    Voices.say(AC, AC.destination, kind);
+    const t = AC.currentTime;
+    if (kind === "miss") { // звук відчаю
+      [330, 294, 247].forEach((f, i) => tone(f, i === 2 ? .7 : .28, .09, "sawtooth", t + .25 + i * .26, f * .9, .03));
+      return;
+    }
+    const big = kind === "bravo"; // оплески
+    for (let i = 0; i < (big ? 110 : 55); i++)
+      noise(.035, .05 + Math.random() * .09, 1400 + Math.random() * 1700, 2, t + (big ? .7 : .45) + Math.random() * (big ? 2 : 1.1));
   },
   coin: () => { tone(988, .09, .15, "square"); tone(1319, .25, .15, "square", AC.currentTime + .09); },
   buzz: () => tone(160, .6, .25, "sawtooth", AC.currentTime, 110),
@@ -233,7 +255,8 @@ let game = null, clock = 0;
 
 function hoopAt(t) {
   const s = game ? game.info : stageInfo(P.stage);
-  return { x: Math.sin(t * s.speed) * s.moveX, y: 3.05 + Math.sin(t * s.speed * 1.7) * s.moveY, z: s.dist };
+  const moveX = s.spots ? Math.min(s.moveX, .45) : s.moveX;
+  return { x: Math.sin(t * s.speed) * moveX, y: 3.05 + Math.sin(t * s.speed * 1.7) * s.moveY, z: (game && game.dist) || s.dist };
 }
 const idealDrag = dist => .24 + (dist - 4.4) * .045;
 
@@ -317,9 +340,10 @@ function modal(title, html, button, action) {
 }
 function prepareStage() {
   const s = P.stage, info = stageInfo(s), loc = LOCS[locIndex(s)];
-  game = { stage: s, info, made: 0, left: info.shots, time: info.time, streak: 0, wind: 0, ball: null, running: false };
+  if (info.spots) info.shots += 2;
+  game = { stage: s, info, spot: Math.floor(Math.random() * SPOTS.length), label: "", dist: info.dist, made: 0, left: info.shots, time: info.time, streak: 0, wind: 0, ball: null, running: false };
   nextShot();
-  const extra = [info.moveX && "кільце рухається", info.side && "кидки під кутом", info.wind && "вітер"].filter(Boolean);
+  const extra = [info.moveX && "кільце рухається", info.side && "кидки під кутом", info.wind && "вітер", info.spots && "кидки збоку та здалеку"].filter(Boolean);
   modal(`Стадія ${s} з 500`,
     `📍 <b>${loc.name}</b><br>🎯 Забий <b>${info.need}</b> ${info.timed ? `за <b>${info.time} с</b>` : `за <b>${info.shots}</b> кидків`}<br>` +
     `🪙 Нагорода: <b>${info.reward}</b>${extra.length ? `<br><span class="muted">${extra.join(" · ")}</span>` : ""}` +
@@ -328,7 +352,12 @@ function prepareStage() {
 }
 function nextShot() {
   const i = game.info;
-  const x0 = i.side ? (Math.random() * 2 - 1) * i.side : 0;
+  let x0 = i.side ? (Math.random() * 2 - 1) * i.side : 0;
+  game.dist = i.dist; game.label = "";
+  if (i.spots) {
+    const spot = SPOTS[game.spot++ % SPOTS.length];
+    x0 = spot.x; game.dist = Math.min(7.2, i.dist + spot.d); game.label = spot.label;
+  }
   game.wind = i.wind ? (Math.random() * 2 - 1) * i.wind : 0;
   game.ball = newBall(x0);
   updateHud();
@@ -338,11 +367,11 @@ function updateHud() {
   const i = game.info, w = game.wind;
   $("hudStage").textContent = `Стадія ${game.stage} · 🪙 ${P.coins}`;
   $("hudGoal").textContent = `🏀 ${game.made}/${i.need}  ·  ${i.timed ? "⏱ " + Math.ceil(game.time) : "Кидків: " + game.left}`;
-  $("hudWind").textContent = i.wind ? `Вітер ${w < 0 ? "⬅" : "➡"} ${Math.abs(w).toFixed(1)}` : "";
+  $("hudWind").textContent = [game.label, i.wind ? `Вітер ${w < 0 ? "⬅" : "➡"} ${Math.abs(w).toFixed(1)}` : ""].filter(Boolean).join(" · ");
 }
 function shoot(dx, up) {
   const b = game.ball, ball = ballById(P.ball);
-  const v = launchVelocity(dx, up, b.x, game.info.dist, game.wind, ball, clock);
+  const v = launchVelocity(dx, up, b.x, game.dist, game.wind, ball, clock);
   Object.assign(b, v, { flying: true });
   b.vx += (Math.random() - .5) * ball.scatter * 2;
   b.vz += (Math.random() - .5) * ball.scatter * 2;
@@ -356,8 +385,9 @@ function onScore() {
   P.records.made++;
   if (swish) P.records.swish++;
   P.records.streak = Math.max(P.records.streak, game.streak);
-  play("swish"); play("cheer", false); haptic("success");
-  toast(swish ? "ЧИСТО! 🔥" : game.streak > 2 ? `Серія ×${game.streak}!` : "Є! 🏀");
+  const bravo = swish || !!game.label;
+  play("swish"); play("crowd", bravo ? "bravo" : "goal"); haptic("success");
+  toast(bravo ? "У-у-у! Браво, браво! 👏" : "У-у-у! 👏", bravo ? 1500 : 1000);
   updateHud();
 }
 function finish(win) {
@@ -372,7 +402,7 @@ function finish(win) {
       `🪙 +<b>${info.reward}</b> (усього ${P.coins})` + (fresh ? `<br>✨ Нова локація: <b>${LOCS[locIndex(s + 1)].name}</b>` : ""),
       s === 500 ? "Зіграти фінал ще раз" : "Наступна стадія", prepareStage);
   } else {
-    save(); play("buzz"); haptic("error");
+    save(); haptic("error");
     modal("Не вийшло 😅", `Забито ${game.made} з ${info.need}. Спробуй ще раз!`, "Повторити", prepareStage);
   }
 }
@@ -398,8 +428,8 @@ function update(dt) {
   if (b.after) b.after += dt;
   if (b.scored) b.done = (b.done || 0) + dt;
   if (game.made >= i.need && b.done > .5) return finish(true);
-  if (b.done > .55 || b.after > .35 || b.t > 3.2 || b.z > i.dist + 2) {
-    if (!b.scored) game.streak = 0;
+  if (b.done > .55 || b.after > .35 || b.t > 3.2 || b.z > game.dist + 2) {
+    if (!b.scored) { game.streak = 0; play("crowd", "miss"); toast("Е-е-е! 😩", 900); }
     if (game.made >= i.need) return finish(true);
     if (!i.timed && game.left <= 0) return finish(false);
     if (i.timed && game.time === 0) return finish(false);
@@ -515,7 +545,7 @@ function drawCourt(loc) {
   fl.addColorStop(0, loc.floor[1]); fl.addColorStop(1, loc.floor[0]);
   rect(0, base, W, H - base, fl);
   if (loc.wood) for (let x = -8; x <= 8; x += .6) poly([pr(x, 0, 2), pr(x, 0, 12)], null, "rgba(60,30,5,.25)");
-  const d = game ? game.info.dist : 4.6, f = (x, z) => pr(x, 0, z);
+  const d = game ? game.dist : 4.6, f = (x, z) => pr(x, 0, z);
   poly([f(-1.3, d + .8), f(-1.3, d - 2), f(1.3, d - 2), f(1.3, d + .8)], "rgba(234,88,12,.22)");
   poly([f(-1.3, d + .8), f(-1.3, d - 2), f(1.3, d - 2), f(1.3, d + .8)], null, loc.line, 2);
   poly([f(-6, d + .8), f(6, d + .8)], null, loc.line, 2);
@@ -567,7 +597,7 @@ function drawPreview() {
   const ball = ballById(P.ball), dx = drag.dx / W, up = -drag.dy / H;
   if (up < .04) return;
   const b = newBall(game.ball.x);
-  Object.assign(b, launchVelocity(dx, up, b.x, game.info.dist, game.wind, ball, clock));
+  Object.assign(b, launchVelocity(dx, up, b.x, game.dist, game.wind, ball, clock));
   // підказка коротшає на високих стадіях
   const time = FLIGHT * ball.preview * (1 - Math.min(.25, game.stage / 1600));
   for (let t = .07; t < time; t += .055) {
@@ -579,12 +609,12 @@ function drawPreview() {
   const power = clamp(up / .5, 0, 1);
   rect(W - 20, H * .55, 8, H * .3, "rgba(0,0,0,.45)");
   rect(W - 20, H * .85 - H * .3 * power, 8, H * .3 * power, "#fb923c");
-  rect(W - 25, H * .85 - H * .3 * idealDrag(game.info.dist) / .5 - 1, 18, 3, "#4ade80");
+  rect(W - 25, H * .85 - H * .3 * idealDrag(game.dist) / .5 - 1, 18, 3, "#4ade80");
 }
 function draw() {
   const s = game ? game.stage : P.stage;
   const b = game && screen !== "menu" ? game.ball : null;
-  camX = b ? (b.flying ? camX : b.x) : 0;
+  camX = b ? (b.flying ? camX : b.x * .75) : 0;
   const h = hoopAt(clock);
   drawCourt(LOCS[locIndex(s)]);
   drawBoard(h);

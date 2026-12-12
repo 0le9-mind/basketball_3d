@@ -50,6 +50,6 @@ header span { width: 40px; }
 
 .sync { position: fixed; top: calc(6px + var(--top, 0px)); left: 50%; transform: translateX(-50%); z-index: 10; font-size: 11px;
   background: rgba(0,0,0,.55); padding: 3px 10px; border-radius: 10px; white-space: nowrap; pointer-events: none; }
-#toast { position: fixed; top: 34%; left: 0; right: 0; text-align: center; font-size: 30px; font-weight: 900; color: #fde047;
+#toast { position: fixed; top: 60%; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 900; color: #fde047;
   text-shadow: 0 3px 0 #000, 0 0 16px #000; z-index: 4; pointer-events: none; padding: 0 12px; animation: pop .3s ease-out; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
