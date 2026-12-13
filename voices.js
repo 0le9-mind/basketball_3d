@@ -1,6 +1,6 @@
 "use strict";
 /* Вигуки глядачів. Голоси синтезуються (форманти), але можна підкласти свої записи:
-   sounds/bravo.mp3 (чисте, здалеку або збоку), sounds/goal.mp3 (звичайне влучання), sounds/miss.mp3 (промах) */
+   sounds/bravo.m4a або .mp3 (чисте, здалеку або збоку), sounds/goal.m4a (звичайне влучання), sounds/miss.m4a (промах) */
 const Voices = (() => {
   const U = [330, 750, 2300], O = [520, 920, 2500], A = [780, 1250, 2600], E = [520, 1800, 2550];
   const V = [300, 1100, 2300], M = [220, 800, 2200];
@@ -11,13 +11,22 @@ const Voices = (() => {
     eee:   [[.12, E, .8], [.5, E, 1], [.35, E, .6]],
   };
   const files = {};
-  let loading = false;
+  let loading = false, playing = null;
   function load(ac) {
     if (loading) return;
     loading = true;
-    for (const name of ["bravo", "goal", "miss"])
-      fetch(`sounds/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
-        .then(b => ac.decodeAudioData(b)).then(b => files[name] = b).catch(() => {});
+    for (const name of ["bravo", "goal", "miss"]) loadOne(ac, name);
+  }
+  // пробуємо формати по черзі: m4a та mp3 (диктофони телефонів), далі ogg і wav
+  async function loadOne(ac, name) {
+    for (const ext of ["m4a", "mp3", "ogg", "wav"]) {
+      try {
+        const r = await fetch(`sounds/${name}.${ext}`);
+        if (!r.ok) continue;
+        files[name] = await ac.decodeAudioData(await r.arrayBuffer());
+        return;
+      } catch (e) {}
+    }
   }
   function voice(ac, out, word, t, f0, bend, vol) {
     const osc = ac.createOscillator(), amp = ac.createGain(), seg = WORDS[word];
@@ -57,7 +66,9 @@ const Voices = (() => {
     const t = ac.currentTime + .03;
     if (files[kind]) {
       const s = ac.createBufferSource();
-      s.buffer = files[kind]; s.connect(out); s.start(t);
+      s.buffer = files[kind]; s.connect(out);
+      if (playing) try { playing.stop(); } catch (e) {} // щоб записи не накладалися
+      playing = s; s.start(t);
       return;
     }
     if (kind === "miss") return crowdSay(ac, out, "eee", t, -.25);
