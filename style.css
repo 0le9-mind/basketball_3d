@@ -28,6 +28,13 @@ h2 { font-size: 21px; }
 .btn:disabled { opacity: .45; }
 .primary { background: linear-gradient(#fb923c, #ea580c); box-shadow: 0 4px 0 #7c2d12; font-size: 20px; }
 .small { font-size: 14px; padding: 11px; }
+.record { white-space: pre-line; background: linear-gradient(#a855f7, #7e22ce); box-shadow: 0 4px 0 #4c1d95; }
+#menu .btn { padding-top: 12px; padding-bottom: 12px; }
+#menu h1 { font-size: 32px; }
+.place { display: flex; gap: 10px; align-items: center; background: #1b2540; border: 2px solid #33426b; border-radius: 14px; padding: 10px 12px; }
+.place.me { border-color: #fb923c; }
+.place i { font-style: normal; min-width: 34px; font-weight: 800; }
+.place span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row { display: flex; gap: 10px; width: 100%; max-width: 360px; }
 .row .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 13px; }
 

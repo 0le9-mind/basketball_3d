@@ -31,6 +31,9 @@
     <div id="menuInfo" class="muted"></div>
   </div>
   <button class="btn primary" data-act="play">▶ Грати</button>
+  <button class="btn record" data-act="record" id="recBtn">🏆 Гра на рекорд</button>
+  <button class="btn" data-act="newrec" id="newBtn">🔄 Нова гра</button>
+  <button class="btn" data-act="hall">👑 Зал слави</button>
   <button class="btn" data-act="shop">🛒 Магазин м'ячів</button>
   <button class="btn" data-act="profile">👤 Профіль / Статистика</button>
   <div class="row">
@@ -47,6 +50,11 @@
 <section id="profile" class="screen hidden">
   <header><button class="round" data-act="menu">←</button><h2>Профіль</h2><span></span></header>
   <div id="profileBody" class="list"></div>
+</section>
+
+<section id="hall" class="screen hidden">
+  <header><button class="round" data-act="menu">←</button><h2>👑 Зал слави</h2><span></span></header>
+  <div id="hallList" class="list"></div>
 </section>
 
 <section id="modal" class="screen dim hidden">
