@@ -10,7 +10,7 @@
 <body>
 <canvas id="cv"></canvas>
 
-<div id="sync" class="sync">⏳ завантаження</div>
+<div id="sync" class="sync">⏳</div>
 
 <div id="hud" class="hidden">
   <button class="round" data-act="quit" aria-label="Меню">✕</button>
@@ -25,36 +25,41 @@
 <div id="toast" class="hidden"></div>
 
 <section id="menu" class="screen">
-  <h1>🏀<br>Баскетбол <span>3D</span></h1>
+  <h1>🏀<br><b data-i18n="title">Баскетбол</b> <span>3D</span></h1>
   <div class="card center">
     <div id="menuName"></div>
     <div id="menuInfo" class="muted"></div>
   </div>
-  <button class="btn primary" data-act="play">▶ Грати</button>
+  <button class="btn primary" data-act="play" data-i18n="play">▶ Грати</button>
   <button class="btn record" data-act="record" id="recBtn">🏆 Гра на рекорд</button>
-  <button class="btn" data-act="newrec" id="newBtn">🔄 Нова гра</button>
-  <button class="btn" data-act="hall">👑 Зал слави</button>
-  <button class="btn" data-act="shop">🛒 Магазин м'ячів</button>
-  <button class="btn" data-act="profile">👤 Профіль / Статистика</button>
-  <div class="row">
-    <button class="btn small" data-act="sfx" id="sfxBtn"></button>
-    <button class="btn small" data-act="music" id="musicBtn"></button>
-  </div>
+  <button class="btn" data-act="newrec" id="newBtn" data-i18n="newGame">🔄 Нова гра</button>
+  <button class="btn" data-act="hall" data-i18n="hall">👑 Зал слави</button>
+  <button class="btn" data-act="shop" data-i18n="shop">🛒 Магазин м'ячів</button>
+  <button class="btn" data-act="profile" data-i18n="profile">👤 Профіль / Статистика</button>
+  <button class="btn" data-act="settings" data-i18n="settings">⚙️ Налаштування</button>
 </section>
 
 <section id="shop" class="screen hidden">
-  <header><button class="round" data-act="menu">←</button><h2>Магазин м'ячів</h2><b id="shopCoins"></b></header>
+  <header><button class="round" data-act="menu">←</button><h2 data-i18n="shop">🛒 Магазин м'ячів</h2><b id="shopCoins"></b></header>
   <div id="shopList" class="list"></div>
 </section>
 
 <section id="profile" class="screen hidden">
-  <header><button class="round" data-act="menu">←</button><h2>Профіль</h2><span></span></header>
+  <header><button class="round" data-act="menu">←</button><h2 data-i18n="profileTitle">Профіль</h2><span></span></header>
   <div id="profileBody" class="list"></div>
 </section>
 
 <section id="hall" class="screen hidden">
-  <header><button class="round" data-act="menu">←</button><h2>👑 Зал слави</h2><span></span></header>
+  <header><button class="round" data-act="menu">←</button><h2 data-i18n="hall">👑 Зал слави</h2><span></span></header>
   <div id="hallList" class="list"></div>
+</section>
+
+<section id="settings" class="screen hidden">
+  <header><button class="round" data-act="menu">←</button><h2 data-i18n="settings">⚙️ Налаштування</h2><span></span></header>
+  <button class="btn" data-act="sfx" id="sfxBtn"></button>
+  <button class="btn" data-act="music" id="musicBtn"></button>
+  <h2 data-i18n="language">Мова</h2>
+  <div id="langList" class="langs"></div>
 </section>
 
 <section id="modal" class="screen dim hidden">
@@ -62,11 +67,12 @@
     <h2 id="mTitle"></h2>
     <div id="mText"></div>
     <button class="btn primary" id="mMain"></button>
-    <button class="btn" data-act="menu">Меню</button>
+    <button class="btn" data-act="menu" data-i18n="menu">Меню</button>
   </div>
 </section>
 
 <script src="firebase-config.js"></script>
+<script src="i18n.js"></script>
 <script src="voices.js"></script>
 <script src="game.js"></script>
 </body>

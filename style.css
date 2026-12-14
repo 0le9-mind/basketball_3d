@@ -28,6 +28,9 @@ h2 { font-size: 21px; }
 .btn:disabled { opacity: .45; }
 .primary { background: linear-gradient(#fb923c, #ea580c); box-shadow: 0 4px 0 #7c2d12; font-size: 20px; }
 .small { font-size: 14px; padding: 11px; }
+.langs { width: 100%; max-width: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.langs .btn { padding: 12px; font-size: 15px; }
+.langs .btn.on { background: #ea580c; box-shadow: 0 4px 0 #7c2d12; }
 .record { white-space: pre-line; background: linear-gradient(#a855f7, #7e22ce); box-shadow: 0 4px 0 #4c1d95; }
 #menu .btn { padding-top: 12px; padding-bottom: 12px; }
 #menu h1 { font-size: 32px; }

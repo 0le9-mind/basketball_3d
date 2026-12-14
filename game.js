@@ -19,6 +19,11 @@ const BALLS = [
 ];
 const ballById = id => BALLS.find(b => b.id === id) || BALLS[0];
 
+/* ---------- Мова ---------- */
+const t = (key, vars = {}) => (I18N[P.lang][key] || I18N.uk[key]).replace(/\{(\w+)\}/g, (m, v) => vars[v]);
+const locName = i => I18N[P.lang].locs[i];
+const ballText = id => I18N[P.lang].balls[id]; // [назва, опис]
+
 /* ---------- Локації ---------- */
 const LOCS = [
   { name: "Вуличний двір",      sky: ["#6cc4f5", "#d9f1ff"], floor: ["#6b7280", "#3f4650"], line: "#f3f4f6", scene: "yard" },
@@ -55,11 +60,11 @@ function stageInfo(s) {
 
 // Позиції на стадіях з далекими та боковими кидками: x — вбік, d — далі від кільця (м)
 const SPOTS = [
-  { x: -1.25, d: 0,  label: "Збоку ↖" },
-  { x: 0,    d: 1.5, label: "Здалеку!" },
-  { x: 1.25,  d: 0,  label: "Збоку ↗" },
-  { x: -1.15, d: 1.2, label: "Здалеку збоку!" },
-  { x: 1.15,  d: 1.2, label: "Здалеку збоку!" },
+  { x: -1.25, d: 0,  label: "left" },
+  { x: 0,    d: 1.5, label: "far" },
+  { x: 1.25,  d: 0,  label: "right" },
+  { x: -1.15, d: 1.2, label: "farSide" },
+  { x: 1.15,  d: 1.2, label: "farSide" },
 ];
 
 /* ---------- Профіль і збереження ---------- */
@@ -88,16 +93,17 @@ function sanitize(p) {
     run,
     sfx: p.sfx !== false,
     music: p.music !== false,
+    lang: Object.prototype.hasOwnProperty.call(LANGS, p.lang) ? p.lang : "uk",
     updatedAt: n(p.updatedAt),
   };
 }
 function readLocal() { try { return JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { return null; } }
 let P = sanitize(readLocal());
-let remoteReady = false, saveTimer = 0, dirty = false, busy = false;
+let remoteReady = false, saveTimer = 0, dirty = false, busy = false, syncState = "load";
 
 function setSync(state) {
-  $("sync").textContent = { load: "⏳ завантаження", saving: "⏳ збереження…", ok: "☁️ збережено",
-    off: "⚠️ офлайн — копія на пристрої", local: "💾 збережено на пристрої" }[state];
+  syncState = state;
+  $("sync").textContent = t({ load: "syncLoad", saving: "syncSaving", ok: "syncOk", off: "syncOff", local: "syncLocal" }[state]);
 }
 function writeLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(P)); } catch (e) {} }
 function save() {
@@ -155,7 +161,8 @@ window.addEventListener("online", sync);
 /* ---------- Зал слави ---------- */
 const BOARD = DB ? `${DB}/basketball3d/leaderboard` : "";
 let sentBest = 0;
-const myName = () => (P.first_name || P.username || "Гравець").slice(0, 40);
+const shownName = () => tgUser ? P.first_name : t("testName");
+const myName = () => (P.first_name || P.username || t("player")).slice(0, 40);
 // у зал слави потрапляють лише гравці з Telegram
 async function submitRecord() {
   const score = P.records.best;
@@ -171,16 +178,16 @@ async function renderHall() {
   const row = (e, i) => `<div class="place${e.id === UID ? " me" : ""}"><i>${["🥇", "🥈", "🥉"][i] || i + 1}</i>` +
     `<span>${esc(e.name)}${e.username ? ` <small class="muted">@${esc(e.username)}</small>` : ""}</span><b>🏀 ${esc(e.score)}</b></div>`;
   const own = P.records.best ? [{ id: UID, name: myName(), username: P.username, score: P.records.best }] : [];
-  const offline = text => list.innerHTML = note(text) + (own.length ? own.map(row).join("") : note("Твого рекорду ще немає."));
-  if (!BOARD) return offline("Спільна таблиця з'явиться, коли в firebase-config.js буде адреса бази. Поки тут лише твій рекорд.");
-  list.innerHTML = note("⏳ завантаження…");
+  const offline = text => list.innerHTML = note(text) + (own.length ? own.map(row).join("") : note(t("noRecord")));
+  if (!BOARD) return offline(t("noBoard"));
+  list.innerHTML = note(t("syncLoad"));
   try {
     await submitRecord();
     const data = await request({}, `${BOARD}.json`);
     const top = Object.entries(data || {}).map(([id, e]) => ({ ...e, id }))
       .filter(e => e && Number.isFinite(e.score)).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 50);
-    list.innerHTML = top.length ? top.map(row).join("") : note("Тут поки порожньо. Стань першим!");
-  } catch (e) { offline("Не вдалося завантажити таблицю. Перевір інтернет і правила бази."); }
+    list.innerHTML = top.length ? top.map(row).join("") : note(t("empty"));
+  } catch (e) { offline(t("loadFail")); }
 }
 
 /* ---------- Звук (Web Audio) ---------- */
@@ -376,7 +383,7 @@ function toast(text, ms = 1100) {
 function show(name) {
   screen = name; drag = null;
   if (name !== "game") $("toast").classList.add("hidden");
-  for (const id of ["menu", "shop", "profile", "hall", "modal"]) $(id).classList.toggle("hidden", id !== name);
+  for (const id of ["menu", "shop", "profile", "hall", "settings", "modal"]) $(id).classList.toggle("hidden", id !== name);
   $("hud").classList.toggle("hidden", name !== "game" && name !== "modal");
   if (tg && tg.BackButton) { try { name === "menu" ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {} }
   refreshUI();
@@ -387,16 +394,16 @@ function modal(title, html, button, action) {
   show("modal");
 }
 function prepareStage() {
-  const s = P.stage, info = stageInfo(s), loc = LOCS[locIndex(s)];
+  const s = P.stage, info = stageInfo(s), loc = locName(locIndex(s));
   if (info.spots) info.shots += 2;
   game = { stage: s, info, spot: Math.floor(Math.random() * SPOTS.length), label: "", dist: info.dist, made: 0, left: info.shots, time: info.time, streak: 0, wind: 0, ball: null, running: false };
   nextShot();
-  const extra = [info.moveX && "кільце рухається", info.side && "кидки під кутом", info.wind && "вітер", info.spots && "кидки збоку та здалеку"].filter(Boolean);
-  modal(`Стадія ${s} з 500`,
-    `📍 <b>${loc.name}</b><br>🎯 Забий <b>${info.need}</b> ${info.timed ? `за <b>${info.time} с</b>` : `за <b>${info.shots}</b> кидків`}<br>` +
-    `🪙 Нагорода: <b>${info.reward}</b>${extra.length ? `<br><span class="muted">${extra.join(" · ")}</span>` : ""}` +
-    `<br><span class="muted">Проведи пальцем угору в бік кільця й відпусти</span>`,
-    "Почати", () => { show("game"); game.running = true; if ((s - 1) % 10 === 0 && s > 1) toast("Нова локація!\n" + loc.name, 2000); });
+  const extra = [info.moveX && t("exMove"), info.side && t("exSide"), info.wind && t("exWind"), info.spots && t("exSpots")].filter(Boolean);
+  modal(t("stageTitle", { s }),
+    `📍 <b>${loc}</b><br>${t(info.timed ? "goalTime" : "goalShots", { n: info.need, t: info.timed ? info.time : info.shots })}<br>` +
+    `${t("reward")}: <b>${info.reward}</b>${extra.length ? `<br><span class="muted">${extra.join(" · ")}</span>` : ""}` +
+    `<br><span class="muted">${t("hint")}</span>`,
+    t("start"), () => { show("game"); game.running = true; if ((s - 1) % 10 === 0 && s > 1) toast(t("newLoc") + "\n" + loc, 2000); });
 }
 function startRecord(fresh) {
   if (fresh || !P.run) { P.run = { score: 0, hearts: 3 }; save(); }
@@ -422,8 +429,8 @@ function endRecord() {
   const score = game.score, isNew = score > game.best;
   P.run = null; save(); haptic(isNew ? "success" : "error");
   if (isNew) { play("cheer", true); play("coin"); }
-  modal(isNew ? "🏆 Новий рекорд!" : "Гру закінчено 💔",
-    `Забито: <b>${score}</b><br>Твій рекорд: <b>${P.records.best}</b>`, "Нова гра", () => startRecord(true));
+  modal(t(isNew ? "newRecord" : "gameOver"),
+    `${t("scored")}: <b>${score}</b><br>${t("yourBest")}: <b>${P.records.best}</b>`, t("newGameT"), () => startRecord(true));
 }
 function nextShot() {
   if (game.record) return nextRecordShot();
@@ -442,13 +449,13 @@ function updateHud() {
   if (!game) return;
   const i = game.info, w = game.wind;
   if (game.record) {
-    $("hudStage").textContent = `Гра на рекорд · найкращий ${P.records.best}`;
+    $("hudStage").textContent = t("hudRecord", { b: P.records.best });
     $("hudGoal").textContent = `🏀 ${game.score}  ·  ${"❤️".repeat(game.hearts)}${"🖤".repeat(3 - game.hearts)}`;
   } else {
-  $("hudStage").textContent = `Стадія ${game.stage} · 🪙 ${P.coins}`;
-  $("hudGoal").textContent = `🏀 ${game.made}/${i.need}  ·  ${i.timed ? "⏱ " + Math.ceil(game.time) : "Кидків: " + game.left}`;
+  $("hudStage").textContent = t("hudStage", { s: game.stage, c: P.coins });
+  $("hudGoal").textContent = `🏀 ${game.made}/${i.need}  ·  ${i.timed ? "⏱ " + Math.ceil(game.time) : t("shotsLeft") + ": " + game.left}`;
   }
-  $("hudWind").textContent = [game.label, i.wind ? `Вітер ${w < 0 ? "⬅" : "➡"} ${Math.abs(w).toFixed(1)}` : ""].filter(Boolean).join(" · ");
+  $("hudWind").textContent = [game.label && t(game.label), i.wind ? `${t("wind")} ${w < 0 ? "⬅" : "➡"} ${Math.abs(w).toFixed(1)}` : ""].filter(Boolean).join(" · ");
 }
 function shoot(dx, up) {
   const b = game.ball, ball = ballById(P.ball);
@@ -475,7 +482,7 @@ function onScore() {
   }
   const bravo = swish || !!game.label;
   play("swish"); play("crowd", bravo ? "bravo" : "goal"); haptic("success");
-  toast(bravo ? "У-у-у! Браво, браво! 👏" : "У-у-у! 👏", bravo ? 1500 : 1000);
+  toast(t(bravo ? "bravo" : "goal"), bravo ? 1500 : 1000);
   updateHud();
 }
 function finish(win) {
@@ -486,12 +493,12 @@ function finish(win) {
     if (s < 500) P.stage = s + 1;
     save(); play("cheer", true); play("coin"); haptic("success");
     const fresh = locIndex(s + 1) !== locIndex(s) && s < 500;
-    modal(s === 500 ? "🏆 Чемпіон!" : "Перемога! 🎉",
-      `🪙 +<b>${info.reward}</b> (усього ${P.coins})` + (fresh ? `<br>✨ Нова локація: <b>${LOCS[locIndex(s + 1)].name}</b>` : ""),
-      s === 500 ? "Зіграти фінал ще раз" : "Наступна стадія", prepareStage);
+    modal(t(s === 500 ? "champion" : "win"),
+      `🪙 +<b>${info.reward}</b> (${t("total")} ${P.coins})` + (fresh ? `<br>✨ ${t("newLoc")} <b>${locName(locIndex(s + 1))}</b>` : ""),
+      t(s === 500 ? "again" : "next"), prepareStage);
   } else {
     save(); haptic("error");
-    modal("Не вийшло 😅", `Забито ${game.made} з ${info.need}. Спробуй ще раз!`, "Повторити", prepareStage);
+    modal(t("lose"), t("loseText", { m: game.made, n: info.need }), t("retry"), prepareStage);
   }
 }
 function update(dt) {
@@ -517,7 +524,7 @@ function update(dt) {
   if (b.scored) b.done = (b.done || 0) + dt;
   if (game.made >= i.need && b.done > .5) return finish(true);
   if (b.done > .55 || b.after > .35 || b.t > 3.2 || b.z > game.dist + 2) {
-    if (!b.scored) { game.streak = 0; play("crowd", "miss"); toast("Е-е-е! 😩", 900); }
+    if (!b.scored) { game.streak = 0; play("crowd", "miss"); toast(t("miss"), 900); }
     if (game.record) {
       if (!b.scored && --game.hearts <= 0) return endRecord();
       return nextShot();
@@ -748,13 +755,26 @@ cv.addEventListener("pointerup", e => {
 cv.addEventListener("pointercancel", () => drag = null);
 
 /* ---------- Екрани ---------- */
+function applyLang() {
+  document.documentElement.lang = P.lang;
+  document.title = t("title") + " 3D";
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  $("langList").replaceChildren(...Object.entries(LANGS).map(([code, name]) => {
+    const b = document.createElement("button");
+    b.className = "btn" + (code === P.lang ? " on" : ""); b.textContent = name;
+    b.onclick = () => { P.lang = code; save(); refreshUI(); };
+    return b;
+  }));
+  setSync(syncState);
+}
 function refreshUI() {
-  $("menuName").innerHTML = `<b>${esc(P.first_name)}</b>${P.username ? " · @" + esc(P.username) : ""}`;
-  $("menuInfo").textContent = `Стадія ${P.stage}/500 · 🪙 ${P.coins} · 📍 ${LOCS[locIndex(P.stage)].name}`;
-  $("sfxBtn").textContent = P.sfx ? "🔊 Звуки: увімк." : "🔇 Звуки: вимк.";
-  $("musicBtn").textContent = P.music ? "🎵 Музика: увімк." : "🎵 Музика: вимк.";
+  applyLang();
+  $("menuName").innerHTML = `<b>${esc(shownName())}</b>${P.username ? " · @" + esc(P.username) : ""}`;
+  $("menuInfo").textContent = t("menuInfo", { s: P.stage, c: P.coins, l: locName(locIndex(P.stage)) });
+  $("sfxBtn").textContent = t(P.sfx ? "sfxOn" : "sfxOff");
+  $("musicBtn").textContent = t(P.music ? "musicOn" : "musicOff");
   $("muteBtn").textContent = P.sfx || P.music ? "🔊" : "🔇";
-  $("recBtn").textContent = P.run ? `▶ Продовжити гру на рекорд\n🏀 ${P.run.score} · ❤️ ${P.run.hearts}` : "🏆 Гра на рекорд";
+  $("recBtn").textContent = P.run ? `${t("continueBtn")}\n🏀 ${P.run.score} · ❤️ ${P.run.hearts}` : t("recordBtn");
   $("newBtn").classList.toggle("hidden", !P.run);
   updateHud();
   if (screen === "shop") renderShop();
@@ -763,13 +783,13 @@ function refreshUI() {
 function ballRow(ball, button) {
   const el = document.createElement("div");
   el.className = "item" + (P.ball === ball.id ? " active" : "");
-  el.innerHTML = `<canvas width="124" height="124"></canvas><div class="info"><b>${ball.name}</b>${ball.desc}<br>` +
-    `Приціл +${Math.round(ball.assist * 100)}% · підказка ${Math.round(ball.preview * 100)}%</div>`;
+  el.innerHTML = `<canvas width="124" height="124"></canvas><div class="info"><b>${ballText(ball.id)[0]}</b>${ballText(ball.id)[1]}<br>` +
+    `${t("aim")} +${Math.round(ball.assist * 100)}% · ${t("guide")} ${Math.round(ball.preview * 100)}%</div>`;
   drawBall(el.querySelector("canvas").getContext("2d"), 62, 62, 58, ball, .4);
   const btn = document.createElement("button");
   btn.className = "btn";
   const owned = P.balls.includes(ball.id);
-  btn.textContent = P.ball === ball.id ? "✓ Активний" : owned ? "Обрати" : `🪙 ${ball.price}`;
+  btn.textContent = P.ball === ball.id ? t("active") : owned ? t("choose") : `🪙 ${ball.price}`;
   btn.disabled = P.ball === ball.id || (!owned && P.coins < ball.price);
   btn.onclick = () => {
     audioInit();
@@ -788,22 +808,23 @@ function renderShop() {
 }
 function renderProfile() {
   const r = P.records, acc = r.shots ? Math.round(r.made / r.shots * 100) : 0;
-  const rows = [["Telegram ID", P.id], ["Стадія", P.stage + " / 500"], ["Локація", LOCS[locIndex(P.stage)].name], ["Монети", P.coins],
-    ["Пройдено стадій", r.done], ["Забито / кидків", `${r.made} / ${r.shots}`], ["Точність", acc + "%"], ["Найкраща серія", r.streak],
-    ["Чисті влучання", r.swish], ["Рекорд", r.best], ["Зароблено монет", r.earned]];
+  const rows = [["Telegram ID", P.id], [t("stage"), P.stage + " / 500"], [t("location"), locName(locIndex(P.stage))], [t("coins"), P.coins],
+    [t("done"), r.done], [t("madeShots"), `${r.made} / ${r.shots}`], [t("accuracy"), acc + "%"], [t("streak"), r.streak],
+    [t("swish"), r.swish], [t("best"), r.best], [t("earned"), r.earned]];
   const card = document.createElement("div");
   card.className = "card";
-  card.innerHTML = `<b>${esc(P.first_name)}</b>` + rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join("");
+  card.innerHTML = `<b>${esc(shownName())}</b>` + rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   const title = document.createElement("h2");
-  title.textContent = "Мої м'ячі";
+  title.textContent = t("myBalls");
   $("profileBody").replaceChildren(card, title, ...BALLS.filter(b => P.balls.includes(b.id)).map(b => ballRow(b, renderProfile)));
 }
 function toMenu() { game = null; show("menu"); }
 const ACTIONS = {
   play: prepareStage,
   record: () => startRecord(false),
-  newrec: () => modal("Нова гра?", `Збережену гру (🏀 ${P.run ? P.run.score : 0}) буде стерто.`, "Почати заново", () => startRecord(true)),
+  newrec: () => modal(t("newGameQ"), t("erase", { n: P.run ? P.run.score : 0 }), t("startOver"), () => startRecord(true)),
   hall: () => { show("hall"); renderHall(); },
+  settings: () => show("settings"),
   shop: () => show("shop"),
   profile: () => show("profile"),
   menu: toMenu,
