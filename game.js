@@ -233,30 +233,19 @@ const SFX = {
   board: v => { tone(230, .15, .35 * v, "triangle", undefined, 120); noise(.08, .2 * v, 900); },
   throw: () => noise(.22, .18, 700, .7, AC.currentTime, .1),
   swish: () => noise(.3, .5, 3500, .8, AC.currentTime, .04),
-  cheer: big => {
+  cheer: big => { // лише оплески та шум залу, голоси — із записів
     const t = AC.currentTime, len = big ? 2.6 : 1.1;
     noise(len, big ? .35 : .2, 1100, .5, t, .25);
-    // вигуки натовпу
-    for (let i = 0; i < (big ? 12 : 5); i++) {
-      const s = t + Math.random() * (big ? .9 : .25), f = 260 + Math.random() * 380;
-      tone(f, .45 + Math.random() * .5, .03, "sawtooth", s, f * 1.35, .1);
-    }
-    // оплески
     for (let i = 0; i < (big ? 90 : 25); i++) noise(.035, .07 + Math.random() * .1, 1500 + Math.random() * 1500, 2, t + .15 + Math.random() * len);
   },
   crowd: kind => {
     Voices.say(AC, AC.destination, kind);
-    const t = AC.currentTime;
-    if (kind === "miss") { // звук відчаю
-      [330, 294, 247].forEach((f, i) => tone(f, i === 2 ? .7 : .28, .09, "sawtooth", t + .25 + i * .26, f * .9, .03));
-      return;
-    }
-    const big = kind === "bravo"; // оплески
+    if (kind === "miss") return; // промах: лише голос
+    const t = AC.currentTime, big = kind === "bravo"; // оплески
     for (let i = 0; i < (big ? 110 : 55); i++)
       noise(.035, .05 + Math.random() * .09, 1400 + Math.random() * 1700, 2, t + (big ? .7 : .45) + Math.random() * (big ? 2 : 1.1));
   },
   coin: () => { tone(988, .09, .15, "square"); tone(1319, .25, .15, "square", AC.currentTime + .09); },
-  buzz: () => tone(160, .6, .25, "sawtooth", AC.currentTime, 110),
 };
 function play(name, arg) {
   if (AC && AC.state === "running" && P.sfx) SFX[name](arg === undefined ? 1 : arg);
@@ -428,7 +417,7 @@ function endRecord() {
   game.running = false;
   const score = game.score, isNew = score > game.best;
   P.run = null; save(); haptic(isNew ? "success" : "error");
-  if (isNew) { play("cheer", true); play("coin"); }
+  if (isNew) { play("cheer", true); play("crowd", "bravo"); play("coin"); }
   modal(t(isNew ? "newRecord" : "gameOver"),
     `${t("scored")}: <b>${score}</b><br>${t("yourBest")}: <b>${P.records.best}</b>`, t("newGameT"), () => startRecord(true));
 }
@@ -491,7 +480,7 @@ function finish(win) {
   if (win) {
     P.coins += info.reward; P.records.earned += info.reward; P.records.done++;
     if (s < 500) P.stage = s + 1;
-    save(); play("cheer", true); play("coin"); haptic("success");
+    save(); play("cheer", true); play("crowd", "bravo"); play("coin"); haptic("success");
     const fresh = locIndex(s + 1) !== locIndex(s) && s < 500;
     modal(t(s === 500 ? "champion" : "win"),
       `🪙 +<b>${info.reward}</b> (${t("total")} ${P.coins})` + (fresh ? `<br>✨ ${t("newLoc")} <b>${locName(locIndex(s + 1))}</b>` : ""),
