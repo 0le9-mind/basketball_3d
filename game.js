@@ -695,9 +695,11 @@ function drawPreview() {
   }
   ctx.globalAlpha = 1;
   const power = clamp(up / .5, 0, 1);
-  rect(W - 20, H * .55, 8, H * .3, "rgba(0,0,0,.45)");
-  rect(W - 20, H * .85 - H * .3 * power, 8, H * .3 * power, "#fb923c");
-  rect(W - 25, H * .85 - H * .3 * idealDrag(game.dist) / .5 - 1, 18, 3, "#4ade80");
+  // шкала вгорі по центру, під панеллю — туди не сягає рука ні правші, ні лівші
+  const gw = Math.min(260, W * .62), gx = (W - gw) / 2, gy = $("hud").getBoundingClientRect().bottom + 10;
+  ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.beginPath(); ctx.roundRect(gx - 3, gy - 3, gw + 6, 16, 8); ctx.fill();
+  rect(gx, gy, gw * power, 10, "#fb923c");
+  rect(gx + gw * idealDrag(game.dist) / .5 - 2, gy - 5, 4, 20, "#4ade80");
 }
 function draw() {
   const s = game ? game.stage : P.stage;
